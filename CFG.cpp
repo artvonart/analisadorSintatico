@@ -462,9 +462,14 @@ class LR0{
                                 regra.right==gramatica.start.right){
                         tabelaLR0[mapaEstadoAutomatoGramaticaInt[estado]]["$"]={4,0};
                     }
-                    for(auto simboloTerminal : gramatica.terminais){
+
+                    else {for(auto simboloTerminal : gramatica.terminais){
                         //melhorar legibilidade dessa linha q ta foda
-                        tabelaLR0[mapaEstadoAutomatoGramaticaInt[estado]][simboloTerminal]={2,mapaRegraInt[regra]};
+                            tabelaLR0[mapaEstadoAutomatoGramaticaInt[estado]][simboloTerminal]={2,mapaRegraInt[regra]};
+                        }
+                        
+                        tabelaLR0[mapaEstadoAutomatoGramaticaInt[estado]]["$"]={2,mapaRegraInt[regra]};
+
                     }
                     estadoReduce=1;
                     break;
@@ -486,6 +491,80 @@ class LR0{
                 }
             }
         }
+    }
+    void imprimirRegras() {
+        cout << "\n--- Mapeamento de Regras (ID -> Regra) ---\n";
+        // O mapa original é Regra -> Int. Vamos inverter para imprimir ordenado.
+        map<int, string> regrasOrdenadas;
+        for(auto [regra, id] : mapaRegraInt) {
+            string s = regra.left + " -> ";
+            for(auto str : regra.right) s += str + " ";
+            regrasOrdenadas[id] = s;
+        }
+
+        for(auto [id, str] : regrasOrdenadas) {
+            cout << "r" << id << ": " << str << "\n";
+        }
+        cout << "------------------------------------------\n";
+    }
+
+
+
+    void imprimirTabela() {
+        cout << "\n=== TABELA DE PARSING LR(0) ===\n";
+        
+        // 1. Coletar colunas (Terminais e Não-Terminais)
+        set<string> colsTerminais = gramatica.terminais;
+        colsTerminais.insert("$"); // Adiciona fim de cadeia
+        set<string> colsNaoTerminais = gramatica.interminais;
+
+        // Largura da coluna para formatação
+        int w = 10;
+
+        // 2. Imprimir Cabeçalho
+        cout << left << setw(6) << "Est" << "|";
+        for(auto t : colsTerminais) cout << setw(w) << t << "|";
+        for(auto nt : colsNaoTerminais) cout << setw(w) << nt << "|";
+        cout << "\n";
+
+        // Linha separadora
+        string linhaSep(6 + (colsTerminais.size() + colsNaoTerminais.size()) * (w + 1), '-');
+        cout << linhaSep << "\n";
+
+        // 3. Imprimir Linhas (Estados)
+        for(int i = 0; i < tabelaLR0.size(); i++) {
+            cout << left << setw(6) << i << "|";
+
+            // Colunas de AÇÃO (Terminais)
+            for(auto t : colsTerminais) {
+                string celula = "";
+                if(tabelaLR0[i].count(t)) {
+                    pair<int, int> acao = tabelaLR0[i][t];
+                    int tipo = acao.first;
+                    int valor = acao.second;
+                    
+                    if(tipo == 1) celula = "s" + to_string(valor);      // Shift
+                    else if(tipo == 2) celula = "r" + to_string(valor); // Reduce
+                    else if(tipo == 3) celula = "g" + to_string(valor); // Goto (tecnicamente nao ocorre em terminal)
+                    else if(tipo == 4) celula = "acc";                  // Accept
+                }
+                cout << setw(w) << celula << "|";
+            }
+
+            // Colunas de DESVIO/GOTO (Não-Terminais)
+            for(auto nt : colsNaoTerminais) {
+                string celula = "";
+                if(tabelaLR0[i].count(nt)) {
+                    pair<int, int> acao = tabelaLR0[i][nt];
+                    // Normalmente GOTO é tipo 3, e mostramos apenas o número do estado
+                    celula = to_string(acao.second); 
+                }
+                cout << setw(w) << celula << "|";
+            }
+            cout << "\n";
+        }
+        cout << "Legenda: sN = Shift para estado N, rN = Reduce pela regra N, acc = Aceita\n";
+        cout << "===============================\n";
     }
 };
 
@@ -526,10 +605,22 @@ void assertSet(string nome, set<string> obtido, set<string> esperado) {
 // CASOS DE TESTE
 // ==========================================
 
+vector<string> regras ={ 
+        "#E/#T#E'\n"
+        "#E'/&+#T#E'\n"
+        "#E'/\n"           // Epsilon
+        "#T/#F#T'\n"
+        "#T'/&*#F#T'\n"
+        "#T'/\n"           // Epsilon
+        "#F/&(#E&)\n"
+        "#F/&id",         
+        "#S/#C#C\n"
+        "#C/&c#C\n"
+        "#C/&d"
+};
 
 
-
-void testarGramaticaExpressao() {
+void testarGramaticaExpressao(string regras) {
     cout << "\n=== TESTE 1: Gramatica de Expressao (First/Follow/Anulavel) ===\n";
     /*
        Gramática Clássica:
@@ -540,15 +631,6 @@ void testarGramaticaExpressao() {
        F  -> ( E ) | id
     */
     
-    string regras = 
-        "#E/#T#E'\n"
-        "#E'/&+#T#E'\n"
-        "#E'/\n"           // Epsilon
-        "#T/#F#T'\n"
-        "#T'/&*#F#T'\n"
-        "#T'/\n"           // Epsilon
-        "#F/&(#E&)\n"
-        "#F/&id";
 
     Grammar g(regras, false); // false = sem regra extendida automatica pra esse teste manual
 
@@ -575,7 +657,7 @@ void testarGramaticaExpressao() {
     assertSet("Follow(#T)", g.followSet["#T"], {"&+", "$", "&)"});
 }
 
-void testarAutomatoLR0() {
+void testarAutomatoLR0(string regras) {
     cout << "\n=== TESTE 2: Automato LR(0) ===\n";
     /*
         Gramática S' -> S
@@ -583,11 +665,6 @@ void testarAutomatoLR0() {
                   C -> c C
                   C -> d
     */
-    string regras = 
-        "#S/#C#C\n"
-        "#C/&c#C\n"
-        "#C/&d";
-    
     // Usando true para criar a regra estendida #START -> #S
     Grammar g(regras, true); 
     
@@ -617,12 +694,16 @@ void testarAutomatoLR0() {
     
     LR0 lr0(automato, g);
     cout << "Tabela LR0 construida. Tamanho da tabela: " << lr0.tabelaLR0.size() << "\n";
+    lr0.imprimirRegras();lr0.imprimirTabela();
     cout << "--------------------------------------------------\n";
 }
 
 int main() {
-    testarGramaticaExpressao();
-    testarAutomatoLR0();
+    for(string a : regras){
+        cout<<"NOVA GRAMATICA::: \n";
+        testarGramaticaExpressao(a);
+        testarAutomatoLR0(a);
 
+    }
     return 0;
 }
