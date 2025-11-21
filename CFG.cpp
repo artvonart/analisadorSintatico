@@ -400,14 +400,13 @@ class LR0{
             int estadoReduce=0;
             for(auto [regra,cont] : estado){
                 if(regra.right.size()==cont){
+                    if(regra.left==gramatica.start.left&&
+                                regra.right==gramatica.start.right){
+                        tabelaLR0[mapaEstadoAutomatoGramaticaInt[estado]]["$"]={4,0};
+                    }
                     for(auto simboloTerminal : gramatica.terminais){
                         //melhorar legibilidade dessa linha q ta foda
-                        tabelaLR0[mapaEstadoAutomatoGramaticaInt[estado]][simboloTerminal]={
-                            (regra.left==gramatica.start.left&&
-                                regra.right==gramatica.start.right)?
-                                    4:2,mapaRegraInt[regra]};
-                                    //não vou criar operador de igual pq o c++ ´pe chato e não faz por default
-                                    //loucura
+                        tabelaLR0[mapaEstadoAutomatoGramaticaInt[estado]][simboloTerminal]={2,mapaRegraInt[regra]};
                     }
                     estadoReduce=1;
                     break;
