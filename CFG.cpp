@@ -341,20 +341,26 @@ class automatoGramatica{
         return res;
     }
 
-    set<estadoAutomatoGramatica>geraSucessores(estadoAutomatoGramatica estado){
-        set<estadoAutomatoGramatica> res;
-        for(auto [regra,cont]:estado){
-            //só progride uma por vez, tem q concertar
-            if(regra.right.size()==cont) continue;
-            else{
-                estadoAutomatoGramatica a=fechamento({regra,cont+1});
-                adjMap[estado][regra.right[cont]]=a;
-                res.insert(a);
+    set<estadoAutomatoGramatica> geraSucessores(estadoAutomatoGramatica estado){
+            set<estadoAutomatoGramatica> res;
+            map<string, estadoAutomatoGramatica> transicoes;
+
+            for(auto [regra, pos] : estado){
+                if(pos < regra.right.size()){
+                    string simbolo = regra.right[pos];
+                    transicoes[simbolo].insert({regra, pos + 1});
+                }
             }
-        }
+
+            for(auto [simbolo, kernel] : transicoes){
+                estadoAutomatoGramatica proxEstado = fechamento(kernel);
+                
+                adjMap[estado][simbolo] = proxEstado;
+                res.insert(proxEstado);
+            }
+            
         return res;
     }
-
 
 
 
@@ -366,22 +372,59 @@ class automatoGramatica{
         start=fechamento({primeiraRegra,0});
         set<estadoAutomatoGramatica>vistos;
         queue<estadoAutomatoGramatica> q; q.push(start);
+        vistos.insert(start);estadosSet.insert(start);
         while(!q.empty()){
             auto atual=q.front();q.pop();
-            vistos.insert(atual);
-            estadosSet.insert(atual);
-
             auto succ=geraSucessores(atual);
 
             for(auto succCand:succ){
                 if(vistos.find(succCand)==vistos.end()){
                     q.push(succCand);
+                    vistos.insert(succCand);estadosSet.insert(succCand);
+
                 }
             }
         }
     }
     automatoGramatica(){}
+    //debbuggin do gemini
+    void imprimirAutomato() {
+            cout << "\n=== VISUALIZACAO DO AUTOMATO ===\n";
+            
+            // Vamos dar IDs temporários para facilitar a leitura
+            map<estadoAutomatoGramatica, int> ids;
+            int id = 0;
+            for(auto e : estadosSet) ids[e] = id++;
 
+            for(auto estado : estadosSet) {
+                int estadoID = ids[estado];
+                cout << "--------------------------------------------------\n";
+                cout << "ESTADO " << estadoID << ":\n";
+                
+                // Imprimir os Itens do estado (Regras com o ponto)
+                for(auto [regra, pos] : estado) {
+                    cout << "  " << regra.left << " -> ";
+                    for(int i = 0; i < regra.right.size(); i++) {
+                        if(i == pos) cout << ". "; // O ponto atual
+                        cout << regra.right[i] << " ";
+                    }
+                    if(pos == regra.right.size()) cout << "."; // Ponto no final
+                    cout << "\n";
+                }
+
+                // Imprimir Transições
+                if(adjMap.count(estado)) {
+                    cout << "  Transicoes:\n";
+                    for(auto [simbolo, proxEstado] : adjMap[estado]) {
+                        cout << "    --(" << simbolo << ")--> Estado " << ids[proxEstado] << "\n";
+                    }
+                } else {
+                    cout << "  (Sem transicoes)\n";
+                }
+            }
+            cout << "--------------------------------------------------\n";
+            cout << "Total de Estados: " << estadosSet.size() << "\n\n";
+        }
 };
 
 class LR0{
@@ -392,7 +435,9 @@ class LR0{
     map<estadoAutomatoGramatica,int> mapaEstadoAutomatoGramaticaInt;
     //0, any é rejeita; 1,n é sn; 2,n é rn, 3,n é GOTO N e 4,any é A
     vector<map<string, pair<int,int>>>tabelaLR0;
-    LR0(automatoGramatica aut, Grammar gramatica){
+    LR0(automatoGramatica aut, Grammar grama){
+        gramatica=grama;
+        automato=aut;
         auto contR=0;
         for(auto regra : gramatica.regras){
             mapaRegraInt[regra]=contR++;
@@ -542,6 +587,7 @@ void testarAutomatoLR0() {
     
     cout << "Construindo automato...\n";
     automatoGramatica automato(g);
+    automato.imprimirAutomato();
 
     cout << "Numero de estados gerados:\n";
     // O numero exato depende da implementação do fechamento, mas para esta gramática
