@@ -367,7 +367,7 @@ class automatoGramatica{
         set<estadoAutomatoGramatica>vistos;
         queue<estadoAutomatoGramatica> q; q.push(start);
         while(!q.empty()){
-            auto atual=q.front();
+            auto atual=q.front();q.pop();
             vistos.insert(atual);
             estadosSet.insert(atual);
 
