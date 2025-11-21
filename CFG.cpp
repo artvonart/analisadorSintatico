@@ -1,6 +1,5 @@
 #include <bits/stdc++.h>
 using namespace std;
-
 /*
 sintaxe de uma gramatica vai ser
 & para simbolo terminal e # para interminal e divide regras por \n, / é o ->
@@ -70,6 +69,14 @@ struct Regra{
 
 };
 
+bool operator<(const Regra& a, const Regra& b) {
+    if (a.left != b.left) return a.left < b.left;
+    return a.right < b.right;
+}
+
+bool operator==(const Regra& a, const Regra& b) {
+    return a.left == b.left && a.right == b.right;
+}
 
 class Grammar{
     public:
@@ -431,6 +438,139 @@ class LR0{
     }
 };
 
-int main(){
+ostream& operator<<(ostream& os, const vector<string>& v) {
+    os << "[ ";
+    for (const auto& s : v) os << s << " ";
+    os << "]";
+    return os;
+}
+
+ostream& operator<<(ostream& os, const set<string>& s) {
+    os << "{ ";
+    for (const auto& el : s) os << el << " ";
+    os << "}";
+    return os;
+}
+
+
+
+
+
+// Função auxiliar para validar sets
+void assertSet(string nome, set<string> obtido, set<string> esperado) {
+    cout << ">> Testando " << nome << ":\n";
+    bool equal = (obtido == esperado);
+    
+    if(equal) {
+        cout << "   [OK] Sucesso.\n";
+    } else {
+        cout << "   [ERRO] Divergencia!\n";
+        cout << "   Valor esperado: " << esperado << "\n";
+        cout << "   Valor obtido:   " << obtido << "\n";
+    }
+    cout << "--------------------------------------------------\n";
+}
+
+// ==========================================
+// CASOS DE TESTE
+// ==========================================
+
+
+
+
+void testarGramaticaExpressao() {
+    cout << "\n=== TESTE 1: Gramatica de Expressao (First/Follow/Anulavel) ===\n";
+    /*
+       Gramática Clássica:
+       E  -> T E'
+       E' -> + T E' | epsilon
+       T  -> F T'
+       T' -> * F T' | epsilon
+       F  -> ( E ) | id
+    */
+    
+    string regras = 
+        "#E/#T#E'\n"
+        "#E'/&+#T#E'\n"
+        "#E'/\n"           // Epsilon
+        "#T/#F#T'\n"
+        "#T'/&*#F#T'\n"
+        "#T'/\n"           // Epsilon
+        "#F/&(#E&)\n"
+        "#F/&id";
+
+    Grammar g(regras, false); // false = sem regra extendida automatica pra esse teste manual
+
+    // 1. Teste de Anuláveis
+    set<string> anulaveisEsperados = {"#E'", "#T'"};
+    assertSet("Anulaveis (Nullable)", g.anulavelSet, anulaveisEsperados);
+
+    // 2. Teste de First
+    // First(E) = First(T) = First(F) = { (, id }
+    assertSet("First(#E)", g.firstSet["#E"], {"&(", "&id"});
+    
+    // First(E') = { +, epsilon } -> Seu código não guarda epsilon no set, guarda os terminais
+    assertSet("First(#E')", g.firstSet["#E'"], {"&+"});
+
+    // 3. Teste de Follow
+    // Follow(E) = { $, ) }
+    // O seu código insere "$" no follow da regra inicial
+    assertSet("Follow(#E)", g.followSet["#E"], {"$", "&)"});
+    
+    // Follow(E') = Follow(E) = { $, ) }
+    assertSet("Follow(#E')", g.followSet["#E'"], {"$", "&)"});
+
+    // Follow(T) = First(E') - {eps} U Follow(E') = { +, $, ) }
+    assertSet("Follow(#T)", g.followSet["#T"], {"&+", "$", "&)"});
+}
+
+void testarAutomatoLR0() {
+    cout << "\n=== TESTE 2: Automato LR(0) ===\n";
+    /*
+        Gramática S' -> S
+                  S -> C C
+                  C -> c C
+                  C -> d
+    */
+    string regras = 
+        "#S/#C#C\n"
+        "#C/&c#C\n"
+        "#C/&d";
+    
+    // Usando true para criar a regra estendida #START -> #S
+    Grammar g(regras, true); 
+    
+    cout << "Construindo automato...\n";
+    automatoGramatica automato(g);
+
+    cout << "Numero de estados gerados:\n";
+    // O numero exato depende da implementação do fechamento, mas para esta gramática
+    // geralmente se espera em torno de 7 a 9 estados dependendo se funde estados iguais.
+    // Vamos apenas imprimir para verificação visual se não crasha e se gera algo > 0.
+    
+    size_t qtdEstados = automato.estadosSet.size();
+    cout << "Valor obtido: " << qtdEstados << " estados.\n";
+    
+    if(qtdEstados > 0) {
+        cout << "   [OK] Automato gerado com sucesso (nao vazio).\n";
+    } else {
+        cout << "   [ERRO] Automato vazio.\n";
+    }
+
+    // Verificar se existe transição para 'c' a partir do estado inicial
+    // (Como é dificil pegar o estado inicial exato sem getter, verificamos se o mapa não é vazio)
+    if(!automato.adjMap.empty()) {
+         cout << "   [OK] Transicoes calculadas.\n";
+    }
+    
+    LR0 lr0(automato, g);
+    cout << "Tabela LR0 construida. Tamanho da tabela: " << lr0.tabelaLR0.size() << "\n";
+    cout << "--------------------------------------------------\n";
+}
+
+int main() {
+    testarGramaticaExpressao();
+    testarAutomatoLR0();
+
     return 0;
 }
