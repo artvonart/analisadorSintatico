@@ -332,11 +332,17 @@ class automatoGramatica{
     }
     estadoAutomatoGramatica fechamento(estadoAutomatoGramatica estados){
         estadoAutomatoGramatica res=estados;
-        for(auto x : estados){
-            auto resParc=fechamento(x);
-            for(auto y:resParc){
-                res.insert(y);
+        int lastSize=0;
+        while(lastSize<res.size()){
+            lastSize=res.size();
+            for(auto x : estados){
+                auto resParc=fechamento(x);
+                for(auto y:resParc){
+                    res.insert(y);
+                }
             }
+            estados=res;
+
         }
         return res;
     }
@@ -369,7 +375,7 @@ class automatoGramatica{
     automatoGramatica(Grammar gramatica){
         gramaticaBase=gramatica;
         auto primeiraRegra=gramatica.regras[0];
-        start=fechamento({primeiraRegra,0});
+        start=fechamento({{primeiraRegra,0}});
         set<estadoAutomatoGramatica>vistos;
         queue<estadoAutomatoGramatica> q; q.push(start);
         vistos.insert(start);estadosSet.insert(start);
