@@ -842,13 +842,110 @@ void testarAutomatoSLR(string regras) {
     slr.imprimirTabela();
     cout << "--------------------------------------------------\n";
 }
-int main() {
-    for(string a : regras){
-        cout<<"NOVA GRAMATICA::: \n";
-        testarGramaticaExpressao(a);
-        //testarAutomatoLR0(a);
 
-        testarAutomatoSLR(a);
+
+class Parser {
+public: 
+    Grammar gramatica;
+    automatoGramatica automato;
+    map<Regra, int> mapaRegraInt;
+    map<int, Regra> mapaIntRegra; 
+    map<estadoAutomatoGramatica, int> mapaEstadoAutomatoGramaticaInt;
+    
+    vector<map<string, pair<int, int>>> tabela;
+    int estadoInicial;
+
+    Parser(Grammar gra, automatoGramatica aut, SLR tabelaSLR) {
+        init(gra, aut, tabelaSLR.mapaRegraInt, tabelaSLR.mapaEstadoAutomatoGramaticaInt, tabelaSLR.tabelaSLR);
     }
+
+    Parser(Grammar gra, automatoGramatica aut, LR0 tabelaLR0) {
+        init(gra, aut, tabelaLR0.mapaRegraInt, tabelaLR0.mapaEstadoAutomatoGramaticaInt, tabelaLR0.tabelaLR0);
+    }
+
+    void init(Grammar gra, automatoGramatica aut, 
+              map<Regra, int> regraInt, 
+              map<estadoAutomatoGramatica, int> estadoInt,
+              vector<map<string, pair<int, int>>> tab) {
+        gramatica = gra;
+        automato = aut;
+        mapaRegraInt = regraInt;
+        mapaEstadoAutomatoGramaticaInt = estadoInt;
+        tabela = tab;
+        
+        estadoInicial = mapaEstadoAutomatoGramaticaInt[automato.start];
+
+        for(auto [regra, id] : mapaRegraInt) {
+            mapaIntRegra[id] = regra;
+        }
+    }
+
+    bool simula(deque<string> entrada, bool debug = false) {
+        if(entrada.empty() || entrada.back() != "$") {
+            entrada.push_back("$");
+        }
+
+        deque<int> pilha;
+        pilha.push_back(estadoInicial);
+
+        if(debug) cout << "\n--- Iniciando Simulacao ---\n";
+
+        while(true) {
+            int estadoTopo = pilha.back();
+            string simboloAtual = entrada.front();
+
+            if(debug) {
+                cout << "Pilha: [ ";
+                for(int s : pilha) cout << s << " ";
+                cout << "] | Entrada: " << simboloAtual << " | ";
+            }
+
+            if(tabela[estadoTopo].find(simboloAtual) == tabela[estadoTopo].end()) {
+                if(debug) cout << "ERRO (Sem transicao definida)\n";
+                return false;
+            }
+
+            auto [tipo, valor] = tabela[estadoTopo][simboloAtual];
+
+            if(tipo == 1) {
+                if(debug) cout << "Shift s" << valor << "\n";
+                pilha.push_back(valor);
+                entrada.pop_front(); 
+            }
+            else if(tipo == 2) {
+                Regra regra = mapaIntRegra[valor];
+                if(debug) cout << "Reduce r" << valor << " (" << regra.left << " -> ...)\n";
+
+                for(size_t i = 0; i < regra.right.size(); i++) {
+                    pilha.pop_back();
+                }
+
+                int novoTopo = pilha.back();
+                string naoTerminal = regra.left;
+
+                if(tabela[novoTopo].count(naoTerminal)) {
+                    auto [tipoGoto, estadoGoto] = tabela[novoTopo][naoTerminal];
+                    pilha.push_back(estadoGoto);
+                } else {
+                    if(debug) cout << "ERRO (GOTO indefinido apos reduce)\n";
+                    return false;
+                }
+            }
+            else if(tipo == 3) {
+                 pilha.push_back(valor);
+                 entrada.pop_front(); 
+            }
+            else if(tipo == 4) {
+                if(debug) cout << "ACEITO!\n";
+                return true;
+            }
+            else {
+                return false; 
+            }
+        }
+    }
+};
+
+int main() {
     return 0;
 }
