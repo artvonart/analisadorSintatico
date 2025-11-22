@@ -880,7 +880,7 @@ public:
         }
     }
 
-    bool simula(deque<string> entrada, bool debug = false) {
+    bool simula(deque<string> entrada) {
         if(entrada.empty() || entrada.back() != "$") {
             entrada.push_back("$");
         }
@@ -888,33 +888,24 @@ public:
         deque<int> pilha;
         pilha.push_back(estadoInicial);
 
-        if(debug) cout << "\n--- Iniciando Simulacao ---\n";
 
         while(true) {
             int estadoTopo = pilha.back();
             string simboloAtual = entrada.front();
 
-            if(debug) {
-                cout << "Pilha: [ ";
-                for(int s : pilha) cout << s << " ";
-                cout << "] | Entrada: " << simboloAtual << " | ";
-            }
 
             if(tabela[estadoTopo].find(simboloAtual) == tabela[estadoTopo].end()) {
-                if(debug) cout << "ERRO (Sem transicao definida)\n";
                 return false;
             }
 
             auto [tipo, valor] = tabela[estadoTopo][simboloAtual];
 
             if(tipo == 1) {
-                if(debug) cout << "Shift s" << valor << "\n";
                 pilha.push_back(valor);
                 entrada.pop_front(); 
             }
             else if(tipo == 2) {
                 Regra regra = mapaIntRegra[valor];
-                if(debug) cout << "Reduce r" << valor << " (" << regra.left << " -> ...)\n";
 
                 for(size_t i = 0; i < regra.right.size(); i++) {
                     pilha.pop_back();
@@ -927,7 +918,6 @@ public:
                     auto [tipoGoto, estadoGoto] = tabela[novoTopo][naoTerminal];
                     pilha.push_back(estadoGoto);
                 } else {
-                    if(debug) cout << "ERRO (GOTO indefinido apos reduce)\n";
                     return false;
                 }
             }
@@ -936,7 +926,6 @@ public:
                  entrada.pop_front(); 
             }
             else if(tipo == 4) {
-                if(debug) cout << "ACEITO!\n";
                 return true;
             }
             else {
