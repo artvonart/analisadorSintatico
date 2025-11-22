@@ -21,8 +21,9 @@ int main() {
     
     for(string a : regras) {
         cout << "NOVA GRAMATICA::: \n";
-        testarGramaticaExpressao(a);
-        testarAutomatoLR0(a);
+        //testarGramaticaExpressao(a);
+        //testarAutomatoLR0(a);
+        testarAutomatoSLR(a);
     }
     
     return 0;

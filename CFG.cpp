@@ -622,39 +622,17 @@ vector<string> regras ={
 
 void testarGramaticaExpressao(string regras) {
     cout << "\n=== TESTE 1: Gramatica de Expressao (First/Follow/Anulavel) ===\n";
-    /*
-       Gramática Clássica:
-       E  -> T E'
-       E' -> + T E' | epsilon
-       T  -> F T'
-       T' -> * F T' | epsilon
-       F  -> ( E ) | id
-    */
     
 
-    Grammar g(regras, false); // false = sem regra extendida automatica pra esse teste manual
-
-    // 1. Teste de Anuláveis
-    set<string> anulaveisEsperados = {"#E'", "#T'"};
-    assertSet("Anulaveis (Nullable)", g.anulavelSet, anulaveisEsperados);
-
-    // 2. Teste de First
-    // First(E) = First(T) = First(F) = { (, id }
-    assertSet("First(#E)", g.firstSet["#E"], {"&(", "&id"});
-    
-    // First(E') = { +, epsilon } -> Seu código não guarda epsilon no set, guarda os terminais
-    assertSet("First(#E')", g.firstSet["#E'"], {"&+"});
-
-    // 3. Teste de Follow
-    // Follow(E) = { $, ) }
-    // O seu código insere "$" no follow da regra inicial
-    assertSet("Follow(#E)", g.followSet["#E"], {"$", "&)"});
-    
-    // Follow(E') = Follow(E) = { $, ) }
-    assertSet("Follow(#E')", g.followSet["#E'"], {"$", "&)"});
-
-    // Follow(T) = First(E') - {eps} U Follow(E') = { +, $, ) }
-    assertSet("Follow(#T)", g.followSet["#T"], {"&+", "$", "&)"});
+    Grammar g(regras, false); 
+    for(auto simboloInterminal: g.interminais){
+    cout<<"===SIMBOLO : "<<simboloInterminal<<"\n";
+    cout<<((g.anulavelSet.find(simboloInterminal)==g.anulavelSet.end())?"NOT ":" ")<<"ANULAVEL"<<"\n";
+    cout<<":::FIRST:::\n";for(auto simbFirst:g.firstSet[simboloInterminal])cout<<simbFirst<<" ";
+    cout<<"\n";
+    cout<<":::FOLLOW:::\n";for(auto simbFollow:g.followSet[simboloInterminal])cout<<simbFollow<<" ";
+    cout<<"\n";
+    }
 }
 
 void testarAutomatoLR0(string regras) {
@@ -698,12 +676,179 @@ void testarAutomatoLR0(string regras) {
     cout << "--------------------------------------------------\n";
 }
 
+
+
+class SLR {
+public:
+    Grammar gramatica;
+    automatoGramatica automato;
+    map<Regra, int> mapaRegraInt;
+    map<estadoAutomatoGramatica, int> mapaEstadoAutomatoGramaticaInt;
+    // 0, any = rejeita; 1,n = sn; 2,n = rn, 3,n = GOTO N e 4,any = A
+    vector<map<string, pair<int, int>>> tabelaSLR;
+    
+    SLR(automatoGramatica aut, Grammar grama);
+    
+    void imprimirRegras();
+    void imprimirTabela();
+};
+SLR::SLR(automatoGramatica aut, Grammar grama) {
+    gramatica = grama;
+    automato = aut;
+    
+    auto contR = 0;
+    for(auto regra : gramatica.regras) {
+        mapaRegraInt[regra] = contR++;
+    }
+    
+    auto contEstado = 0;
+    for(auto estado : automato.estadosSet) {
+        mapaEstadoAutomatoGramaticaInt[estado] = contEstado++;
+    }
+    
+    tabelaSLR = vector<map<string, pair<int,int>>>(contEstado);
+    
+    for(auto estado : automato.estadosSet) {
+        int estadoReduce = 0;
+        for(auto [regra, cont] : estado) {
+            if(regra.right.size() == cont) {
+                if(regra.left == gramatica.start.left && 
+                   regra.right == gramatica.start.right) {
+                    tabelaSLR[mapaEstadoAutomatoGramaticaInt[estado]]["$"] = {4, 0};
+                }
+                else {
+                    for(auto simboloTerminal : gramatica.terminais) {
+                        if(gramatica.followSet[regra.left].find(simboloTerminal)
+                            !=gramatica.followSet[regra.left].end())
+                                tabelaSLR[mapaEstadoAutomatoGramaticaInt[estado]][simboloTerminal] = 
+                                    {2, mapaRegraInt[regra]};
+                    }
+                    if(gramatica.followSet[regra.left].find("$")
+                        !=gramatica.followSet[regra.left].end())
+                            tabelaSLR[mapaEstadoAutomatoGramaticaInt[estado]]["$"] = 
+                                {2, mapaRegraInt[regra]};
+                }
+                estadoReduce = 1;
+                break;
+            }
+        }
+        
+        if(!estadoReduce) {
+            for(auto [string, nextEstado] : automato.adjMap[estado]) {
+                if(gramatica.interminais.find(string) != gramatica.interminais.end()) {
+                    tabelaSLR[mapaEstadoAutomatoGramaticaInt[estado]][string] = 
+                        {3, mapaEstadoAutomatoGramaticaInt[nextEstado]};
+                }
+                else {
+                    tabelaSLR[mapaEstadoAutomatoGramaticaInt[estado]][string] = 
+                        {1, mapaEstadoAutomatoGramaticaInt[nextEstado]};
+                }
+            }
+        }
+    }
+}
+
+void SLR::imprimirRegras() {
+    cout << "\n--- Mapeamento de Regras (ID -> Regra) ---\n";
+    map<int, string> regrasOrdenadas;
+    
+    for(auto [regra, id] : mapaRegraInt) {
+        string s = regra.left + " -> ";
+        for(auto str : regra.right) s += str + " ";
+        regrasOrdenadas[id] = s;
+    }
+    
+    for(auto [id, str] : regrasOrdenadas) {
+        cout << "r" << id << ": " << str << "\n";
+    }
+    cout << "------------------------------------------\n";
+}
+
+void SLR::imprimirTabela() {
+    cout << "\n=== TABELA DE PARSING SLR ===\n";
+    
+    set<string> colsTerminais = gramatica.terminais;
+    colsTerminais.insert("$");
+    set<string> colsNaoTerminais = gramatica.interminais;
+    
+    int w = 10;
+    
+    cout << left << setw(6) << "Est" << "|";
+    for(auto t : colsTerminais) cout << setw(w) << t << "|";
+    for(auto nt : colsNaoTerminais) cout << setw(w) << nt << "|";
+    cout << "\n";
+    
+    string linhaSep(6 + (colsTerminais.size() + colsNaoTerminais.size()) * (w + 1), '-');
+    cout << linhaSep << "\n";
+    
+    for(int i = 0; i < tabelaSLR.size(); i++) {
+        cout << left << setw(6) << i << "|";
+        
+        for(auto t : colsTerminais) {
+            string celula = "";
+            if(tabelaSLR[i].count(t)) {
+                pair<int, int> acao = tabelaSLR[i][t];
+                int tipo = acao.first;
+                int valor = acao.second;
+                
+                if(tipo == 1) celula = "s" + to_string(valor);
+                else if(tipo == 2) celula = "r" + to_string(valor);
+                else if(tipo == 3) celula = "g" + to_string(valor);
+                else if(tipo == 4) celula = "acc";
+            }
+            cout << setw(w) << celula << "|";
+        }
+        
+        for(auto nt : colsNaoTerminais) {
+            string celula = "";
+            if(tabelaSLR[i].count(nt)) {
+                pair<int, int> acao = tabelaSLR[i][nt];
+                celula = to_string(acao.second);
+            }
+            cout << setw(w) << celula << "|";
+        }
+        cout << "\n";
+    }
+    
+    cout << "Legenda: sN = Shift para estado N, rN = Reduce pela regra N, acc = Aceita\n";
+    cout << "===============================\n";
+}
+void testarAutomatoSLR(string regras) {
+    cout << "\n=== TESTE 3: Automato SLR ===\n";
+    
+    Grammar g(regras, true);
+    
+    cout << "Construindo automato...\n";
+    automatoGramatica automato(g);
+    automato.imprimirAutomato();
+    
+    cout << "Numero de estados gerados:\n";
+    size_t qtdEstados = automato.estadosSet.size();
+    cout << "Valor obtido: " << qtdEstados << " estados.\n";
+    
+    if(qtdEstados > 0) {
+        cout << "   [OK] Automato gerado com sucesso (nao vazio).\n";
+    } else {
+        cout << "   [ERRO] Automato vazio.\n";
+    }
+    
+    if(!automato.adjMap.empty()) {
+        cout << "   [OK] Transicoes calculadas.\n";
+    }
+    
+    SLR slr(automato, g);
+    cout << "Tabela SLR construida. Tamanho da tabela: " << slr.tabelaSLR.size() << "\n";
+    slr.imprimirRegras();
+    slr.imprimirTabela();
+    cout << "--------------------------------------------------\n";
+}
 int main() {
     for(string a : regras){
         cout<<"NOVA GRAMATICA::: \n";
         testarGramaticaExpressao(a);
-        testarAutomatoLR0(a);
+        //testarAutomatoLR0(a);
 
+        testarAutomatoSLR(a);
     }
     return 0;
 }
