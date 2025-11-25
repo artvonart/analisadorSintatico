@@ -2,7 +2,7 @@ CXX = g++
 CXXFLAGS = -std=c++17 -Wall -Wextra
 
 # Object files
-OBJS = Regra.o Grammar.o AutomatoGramatica.o LR0.o SLR.o Utils.o SLRParser.o main.o
+OBJS = Regra.o Grammar.o AutomatoGramatica.o LR0.o SLR.o Utils.o SLRParser.o SymbolTable.o main.o
 
 # Executable name
 TARGET = parser
@@ -35,6 +35,9 @@ Utils.o: Utils.cpp Utils.h
 
 SLRParser.o: SLRParser.cpp SLRParser.h
 	$(CXX) $(CXXFLAGS) -c SLRParser.cpp
+
+SymbolTable.o: SymbolTable.cpp SymbolTable.h
+	$(CXX) $(CXXFLAGS) -c SymbolTable.cpp
 
 main.o: main.cpp Tests.cpp Grammar.h AutomatoGramatica.h LR0.h Utils.h
 	$(CXX) $(CXXFLAGS) -c main.cpp

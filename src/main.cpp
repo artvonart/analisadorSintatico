@@ -1,5 +1,6 @@
 #include "Tests.cpp"
 #include "SLRParser.h"
+#include "SymbolTable.h"
 #include <vector>
 #include <string>
 #include <fstream>
@@ -21,6 +22,14 @@ std::string readRule(string ruleNumber) {
     std::string production, rule = "";
     while (file >> production) rule += production + "\n";
     return rule;
+}
+
+std::vector<std::string> readReserved(string num) {
+    std::ifstream file("reserved/reserved" + num + ".txt");
+    std::vector<std::string> words;
+    std::string word;
+    while (file >> word) words.push_back(word);
+    return words;
 }
 
 vector<pair<string, string>> readTokens(string tokensNumber) {
@@ -47,6 +56,14 @@ int main(int argc, char *argv[]) {
 
     vector<pair<string, string>> tokens = readTokens(testcaseNum);    
     testarParserSLR(regra, tokens);
+
+    vector<string> reservedWords = readReserved(testcaseNum);
+    SymbolTable symbolTable;
+    symbolTable.addReservedWords(reservedWords);
+    for (auto token : tokens) {
+        symbolTable.addToken(token.second);
+    }
+    symbolTable.printTable();
     
     return 0;
 }
